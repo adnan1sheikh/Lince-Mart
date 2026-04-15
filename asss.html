@@ -1,0 +1,886 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Lincemart | Premium E-commerce</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap');
+    :root{
+      --bg1:#0f172a;
+      --bg2:#111827;
+      --glass: rgba(255,255,255,.08);
+      --border: rgba(255,255,255,.14);
+      --text:#e5eefb;
+      --muted:#94a3b8;
+      --primary:#60a5fa;
+      --primary2:#8b5cf6;
+      --danger:#ef4444;
+      --success:#22c55e;
+      --shadow: 0 20px 60px rgba(0,0,0,.35);
+    }
+    *{box-sizing:border-box}
+    body{
+      font-family:'Poppins',sans-serif;
+      color:var(--text);
+      min-height:100vh;
+      background:
+        radial-gradient(circle at top left, rgba(96,165,250,.24), transparent 30%),
+        radial-gradient(circle at top right, rgba(139,92,246,.22), transparent 28%),
+        linear-gradient(135deg, var(--bg1), var(--bg2));
+      overflow-x:hidden;
+    }
+    .glass{
+      background: var(--glass);
+      border:1px solid var(--border);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      box-shadow: var(--shadow);
+    }
+    .glass-soft{
+      background: rgba(255,255,255,.05);
+      border:1px solid rgba(255,255,255,.08);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+    }
+    .page{display:none; animation: fadeUp .45s ease;}
+    .page.active{display:block;}
+    @keyframes fadeUp{from{opacity:0; transform:translateY(10px)} to{opacity:1; transform:translateY(0)}}
+    .card-hover{transition:transform .25s ease, box-shadow .25s ease, border-color .25s ease}
+    .card-hover:hover{transform:translateY(-8px); box-shadow:0 18px 45px rgba(0,0,0,.35); border-color:rgba(96,165,250,.45)}
+    .btn{
+      transition:.25s ease;
+      transform: translateY(0);
+    }
+    .btn:hover{transform:translateY(-1px); filter:brightness(1.05)}
+    .input{
+      width:100%;
+      background: rgba(255,255,255,.06);
+      border:1px solid rgba(255,255,255,.12);
+      color:white;
+      outline:none;
+      border-radius:14px;
+      padding:12px 14px;
+    }
+    .input:focus{border-color:rgba(96,165,250,.7); box-shadow:0 0 0 3px rgba(96,165,250,.12)}
+    .chip{background:rgba(96,165,250,.12); border:1px solid rgba(96,165,250,.25)}
+    .sidebar-link{transition:.2s ease}
+    .sidebar-link:hover{background:rgba(255,255,255,.08)}
+    .sidebar-link.active{background:rgba(96,165,250,.18); border-color:rgba(96,165,250,.35)}
+    .fade{animation: fadeUp .35s ease}
+    .hidden{display:none!important}
+    .product-modal{z-index:1000}
+    .gallery-grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:8px}
+  </style>
+</head>
+<body class="min-h-screen">
+
+  <div id="app"></div>
+
+  <script type="module">
+    // Firebase integration
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/12.12.0/firebase-app.js";
+    import { getAnalytics } from "https://www.gstatic.com/firebasejs/12.12.0/firebase-analytics.js";
+    
+    const firebaseConfig = {
+      apiKey: "AIzaSyCeoGN-MDBhzEXih6PcrpmLCPgYPxiv0u0",
+      authDomain: "lince-emart.firebaseapp.com",
+      projectId: "lince-emart",
+      storageBucket: "lince-emart.firebasestorage.app",
+      messagingSenderId: "35484762110",
+      appId: "1:35484762110:web:6698ce26ec9a676df18aaf",
+      measurementId: "G-XL156JHPCM"
+    };
+    const app = initializeApp(firebaseConfig);
+    const analytics = getAnalytics(app);
+  </script>
+
+  <script>
+    const APP_KEY = "lincemart_demo_v1";
+    const sessionKey = "lincemart_session_v1";
+    let selectedProduct = null;
+    let galleryPhotos = [];
+
+    const seed = {
+      users: [
+        { id: 1, name: "Demo User", email: "user@demo.com", phone: "9999999999", password: "123456", role: "user", address: "", city: "", state: "", pincode: "", area: "", avatar: "https://i.pravatar.cc/150?img=12" },
+        { id: 2, name: "Admin", email: "Lince.in", phone: "9000000000", password: "Lince@2008", role: "admin", address: "", city: "", state: "", pincode: "", area: "", avatar: "https://i.pravatar.cc/150?img=8" }
+      ],
+      products: Array.from({length: 40}, (_, i) => ({
+        id: i + 1,
+        name: `Premium Item ${i + 1}`,
+        price: Math.floor(Math.random() * 5000) + 500,
+        img: `https://picsum.photos/seed/lince${i+1}/500/500`,
+        desc: "High-quality professional product from Lincemart.",
+        stock: Math.floor(Math.random() * 50) + 1,
+        gallery: []
+      })),
+      orders: [
+        { id: 1001, userId: 1, items: [1,3], status: "Shipped", total: 2999, createdAt: new Date().toISOString(), 
+         customerName: "Demo User", phone: "9999999999", address: "", city: "", state: "", pincode: "", area: "", payment: "COD" }
+      ],
+      support: []
+    };
+
+    function loadDB(){
+      const raw = localStorage.getItem(APP_KEY);
+      if(!raw){
+        localStorage.setItem(APP_KEY, JSON.stringify(seed));
+        return structuredClone(seed);
+      }
+      const db = JSON.parse(raw);
+      db.users = db.users || [];
+      db.products = db.products || [];
+      db.orders = db.orders || [];
+      db.support = db.support || [];
+      return db;
+    }
+
+    function saveDB(db){ localStorage.setItem(APP_KEY, JSON.stringify(db)); }
+
+    function getSession(){ return JSON.parse(localStorage.getItem(sessionKey) || "null"); }
+    function setSession(session){ localStorage.setItem(sessionKey, JSON.stringify(session)); render(); }
+    function clearSession(){ localStorage.removeItem(sessionKey); render(); }
+
+    let db = loadDB();
+    let cart = JSON.parse(localStorage.getItem("lincemart_cart_v1") || "[]");
+    let ui = { view: "auth", authMode: "login", dashboardTab: "home", adminTab: "dashboard" };
+
+    function persistCart(){
+      localStorage.setItem("lincemart_cart_v1", JSON.stringify(cart));
+    }
+
+    function showToast(msg, type="info"){
+      const el = document.createElement("div");
+      el.className = "fixed top-5 right-5 z-[999] glass px-4 py-3 rounded-2xl fade";
+      el.innerHTML = `<div class="flex items-center gap-3">
+        <i class="fa ${type==='success'?'fa-circle-check text-green-400':type==='danger'?'fa-triangle-exclamation text-red-400':'fa-info-circle text-blue-400'}"></i>
+        <span>${msg}</span>
+      </div>`;
+      document.body.appendChild(el);
+      setTimeout(()=>{ el.style.opacity="0"; el.style.transform="translateY(-8px)"; }, 2200);
+      setTimeout(()=>el.remove(), 2800);
+    }
+
+    function loginUser(mode, payload){
+      if(mode === "google"){
+        const existing = db.users.find(u => u.email === payload.email);
+        const user = existing || { id: Date.now(), name: payload.name, email: payload.email, phone: "", password: "", role: "user", address:"", city:"", state:"", pincode:"", area:"", avatar:`https://i.pravatar.cc/150?u=${encodeURIComponent(payload.email)}` };
+        if(!existing){ db.users.push(user); saveDB(db); }
+        setSession({ userId: user.id });
+        showToast("Google login successful", "success");
+        return;
+      }
+      if(mode === "phone"){
+        const user = db.users.find(u => u.phone === payload.phone);
+        if(user){ setSession({ userId: user.id }); showToast("Mobile login successful", "success"); return; }
+        showToast("Account not found. Create account first.", "danger");
+        return;
+      }
+      if(mode === "email"){
+        const user = db.users.find(u => u.email === payload.email && u.password === payload.password);
+        if(!user){ showToast("Invalid credentials", "danger"); return; }
+        setSession({ userId: user.id });
+        showToast("Login successful", "success");
+      }
+    }
+
+    function signupUser(payload){
+      if(db.users.some(u => u.email === payload.email)) return showToast("Email already exists", "danger");
+      if(db.users.some(u => u.phone === payload.phone)) return showToast("Mobile already exists", "danger");
+      const user = {
+        id: Date.now(),
+        name: payload.name,
+        email: payload.email,
+        phone: payload.phone,
+        password: payload.password,
+        role: "user",
+        address: payload.address || "",
+        city: payload.city || "",
+        state: payload.state || "",
+        pincode: payload.pincode || "",
+        area: payload.area || "",
+        avatar: `https://i.pravatar.cc/150?u=${encodeURIComponent(payload.email)}`
+      };
+      db.users.push(user);
+      saveDB(db);
+      setSession({ userId: user.id });
+      showToast("Account created", "success");
+    }
+
+    function currentUser(){
+      const s = getSession();
+      return s ? db.users.find(u => u.id === s.userId) : null;
+    }
+
+    function isAdmin(){
+      const u = currentUser();
+      return u && u.role === "admin";
+    }
+
+    function addToCart(id){
+      const p = db.products.find(x => x.id === id);
+      const existing = cart.find(x => x.id === id);
+      if(existing) existing.qty += 1;
+      else cart.push({ ...p, qty: 1 });
+      persistCart();
+      render();
+      showToast(`${p.name} added to cart`, "success");
+    }
+
+    function updateQty(id, delta){
+      const item = cart.find(x => x.id === id);
+      if(!item) return;
+      item.qty += delta;
+      cart = cart.filter(x => x.qty > 0);
+      persistCart();
+      render();
+    }
+
+    function openProductModal(id){
+      selectedProduct = db.products.find(p => p.id === id);
+      galleryPhotos = selectedProduct.gallery || [];
+      render();
+      document.getElementById('productModal').classList.add('active');
+    }
+
+    function closeProductModal(){
+      document.getElementById('productModal').classList.remove('active');
+      selectedProduct = null;
+    }
+
+    function addGalleryPhoto(e){
+      const file = e.target.files[0];
+      if(file && galleryPhotos.length < 6){
+        const reader = new FileReader();
+        reader.onload = function(e){
+          galleryPhotos.push(e.target.result);
+          if(selectedProduct){
+            selectedProduct.gallery = galleryPhotos;
+            saveDB(db);
+          }
+        };
+        reader.readAsDataURL(file);
+      }
+    }
+
+    function placeOrder(){
+      const u = currentUser();
+      if(!u) return;
+      if(cart.length === 0) return showToast("Cart is empty", "danger");
+      
+      const orderForm = document.getElementById('orderForm');
+      const formData = new FormData(orderForm);
+      
+      const total = cart.reduce((s, x) => s + x.price * x.qty, 0);
+      const codCharge = formData.get('payment') === 'COD' ? 30 : 0;
+      const finalTotal = total + codCharge;
+      
+      const order = {
+        id: Date.now(),
+        userId: u.id,
+        items: cart.map(x => x.id),
+        itemDetails: cart.map(x => ({ id: x.id, name: x.name, qty: x.qty, price: x.price })),
+        total: finalTotal,
+        status: "Placed",
+        createdAt: new Date().toISOString(),
+        customerName: formData.get('customerName'),
+        phone: formData.get('phone'),
+        address: formData.get('address'),
+        city: formData.get('city'),
+        state: formData.get('state'),
+        pincode: formData.get('pincode'),
+        area: formData.get('area'),
+        payment: formData.get('payment'),
+        codCharge: codCharge
+      };
+      
+      db.orders.unshift(order);
+      saveDB(db);
+      cart = [];
+      persistCart();
+      ui.dashboardTab = "orders";
+      showToast("Order placed successfully", "success");
+      render();
+    }
+
+    function saveProfile(form){
+      const u = currentUser();
+      if(!u) return;
+      u.name = form.name.value;
+      u.email = form.email.value;
+      u.phone = form.phone.value;
+      u.address = form.address.value;
+      u.city = form.city.value;
+      u.state = form.state.value;
+      u.pincode = form.pincode.value;
+      u.area = form.area.value;
+      saveDB(db);
+      showToast("Profile updated", "success");
+      render();
+    }
+
+    function submitSupport(form){
+      const u = currentUser();
+      db.support.unshift({
+        id: Date.now(),
+        userId: u.id,
+        name: form.name.value,
+        message: form.message.value,
+        status: "Open",
+        createdAt: new Date().toISOString()
+      });
+      saveDB(db);
+      showToast("Support request sent", "success");
+      render();
+    }
+
+    function updateOrderStatus(orderId, status){
+      const order = db.orders.find(o => o.id === orderId);
+      if(order){ order.status = status; saveDB(db); render(); }
+    }
+
+    function deleteProduct(id){
+      db.products = db.products.filter(p => p.id !== id);
+      saveDB(db);
+      render();
+    }
+
+    function addProduct(form){
+      db.products.unshift({
+        id: Date.now(),
+        name: form.name.value,
+        price: Number(form.price.value),
+        img: form.img.value || `https://picsum.photos/seed/${Date.now()}/500/500`,
+        desc: form.desc.value,
+        stock: Number(form.stock.value),
+        gallery: []
+      });
+      saveDB(db);
+      render();
+      showToast("Product added", "success");
+    }
+
+    function authView(){
+      return `
+      <div class="min-h-screen flex items-center justify-center px-4 py-10">
+        <div class="glass w-full max-w-md rounded-[28px] overflow-hidden p-8">
+          <h1 class="text-4xl md:text-5xl font-bold text-center mb-8">Lincemart</h1>
+          <h2 class="text-2xl font-semibold text-center mb-8">Welcome Back</h2>
+          <div class="space-y-4">
+            <form onsubmit="event.preventDefault(); loginUser('email',{email:this.email.value,password:this.password.value})" class="space-y-4">
+              <input class="input" name="email" placeholder="Email" required />
+              <input class="input" type="password" name="password" placeholder="Password" required />
+              <button class="btn w-full bg-blue-500 hover:bg-blue-600 px-4 py-3 rounded-2xl font-medium">Login</button>
+            </form>
+            <div class="grid grid-cols-2 gap-3">
+              <button class="btn glass-soft px-4 py-3 rounded-2xl" onclick="googleMockLogin()">Google</button>
+              <button class="btn glass-soft px-4 py-3 rounded-2xl" onclick="phoneMockLogin()">Mobile</button>
+            </div>
+            <div class="text-center text-xs text-slate-400 mt-4">
+              New user? <button class="text-blue-400 hover:text-blue-300" onclick="ui.authMode='signup'; render()">Create Account</button>
+            </div>
+          </div>
+        </div>
+      </div>`;
+    }
+
+    function loginForm(){
+      return authView(); // Simplified
+    }
+
+    function signupForm(){
+      return `
+      <div class="min-h-screen flex items-center justify-center px-4 py-10">
+        <div class="glass w-full max-w-md rounded-[28px] overflow-hidden p-8">
+          <h1 class="text-4xl md:text-5xl font-bold text-center mb-8">Lincemart</h1>
+          <h2 class="text-2xl font-semibold text-center mb-8">Create Account</h2>
+          <form onsubmit="event.preventDefault(); signupUser({name:this.name.value,email:this.email.value,phone:this.phone.value,password:this.password.value,address:this.address.value,city:this.city.value,state:this.state.value,pincode:this.pincode.value,area:this.area.value})" class="space-y-4">
+            <input class="input" name="name" placeholder="Full name" required />
+            <input class="input" name="email" placeholder="Email" required />
+            <input class="input" name="phone" placeholder="Mobile number" required />
+            <input class="input" type="password" name="password" placeholder="Password" required />
+            <input class="input" name="address" placeholder="Address" />
+            <input class="input" name="city" placeholder="City" />
+            <input class="input" name="state" placeholder="State" />
+            <input class="input" name="pincode" placeholder="Pincode" />
+            <input class="input" name="area" placeholder="Area" />
+            <button class="btn w-full bg-purple-500 hover:bg-purple-600 px-4 py-3 rounded-2xl font-medium">Create Account</button>
+          </form>
+        </div>
+      </div>`;
+    }
+
+    function googleMockLogin(){
+      const email = prompt("Google demo email:");
+      if(!email) return;
+      const name = prompt("Display name:") || "Google User";
+      loginUser("google", { email, name });
+    }
+
+    function phoneMockLogin(){
+      const phone = prompt("Enter mobile number:");
+      if(!phone) return;
+      loginUser("phone", { phone });
+    }
+
+    function profileDropdown(){
+      const u = currentUser();
+      return `
+      <div class="glass-soft p-3 rounded-2xl relative group">
+        <button onclick="ui.dashboardTab='profile'; render()" class="flex items-center gap-2 w-full text-left">
+          <img src="${u.avatar}" class="w-8 h-8 rounded-xl object-cover">
+          <span>${u.name}</span>
+          <i class="fa fa-chevron-down text-xs"></i>
+        </button>
+      </div>`;
+    }
+
+    function userApp(u){
+      const orders = db.orders.filter(o => o.userId === u.id);
+      const totalSpent = orders.reduce((s,o) => s + o.total, 0);
+      return `
+      <div class="min-h-screen">
+        <nav class="glass sticky top-0 z-50 mx-4 mt-6 rounded-3xl px-6 py-4 flex items-center justify-between">
+          <div class="flex items-center gap-3">
+            <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-blue-500 to-purple-500 flex items-center justify-center font-bold text-xl">L</div>
+            <div>
+              <div class="font-semibold">Lincemart</div>
+              <div class="text-xs text-slate-400">User Panel</div>
+            </div>
+          </div>
+          <div class="flex items-center gap-3">
+            <button class="relative glass-soft px-4 py-2 rounded-2xl" onclick="ui.dashboardTab='cart'; render()">
+              <i class="fa fa-shopping-cart"></i>
+              <span class="ml-2 hidden md:inline">Cart</span>
+              <span class="absolute -top-1 -right-1 bg-red-500 text-white text-xs rounded-full px-2 py-1">${cart.reduce((s,x)=>s+x.qty,0)}</span>
+            </button>
+            ${profileDropdown()}
+            <button class="glass-soft px-4 py-2 rounded-2xl" onclick="clearSession()">Logout</button>
+          </div>
+        </nav>
+        <div class="p-4 md:p-6">
+          ${ui.dashboardTab==='home' ? productGrid() : ''}
+          ${ui.dashboardTab==='cart' ? cartView() : ''}
+          ${ui.dashboardTab==='profile' ? profileView(u) : ''}
+          ${ui.dashboardTab==='orders' ? userOrdersView(u) : ''}
+          ${ui.dashboardTab==='support' ? supportView(u) : ''}
+        </div>
+
+        ${productModal()}
+        ${orderModal()}
+      </div>`;
+    }
+
+    function productGrid(){
+      return `
+      <section class="grid sm:grid-cols-2 xl:grid-cols-4 gap-6">
+        ${db.products.map(p => `
+          <div class="glass rounded-[22px] overflow-hidden card-hover cursor-pointer" onclick="openProductModal(${p.id})">
+            <img src="${p.img}" class="w-full h-52 object-cover">
+            <div class="p-5">
+              <div class="flex items-center justify-between mb-3">
+                <span class="text-xs chip px-3 py-1 rounded-full">Best Seller</span>
+                <span class="text-xs text-slate-400">Stock: ${p.stock}</span>
+              </div>
+              <h3 class="font-semibold text-lg">${p.name}</h3>
+              <p class="text-sm text-slate-400 mt-2">${p.desc}</p>
+              <div class="mt-5 flex items-center justify-between">
+                <div class="text-xl font-bold">₹${p.price}</div>
+                <button onclick="event.stopPropagation(); addToCart(${p.id})" class="btn bg-blue-500 hover:bg-blue-600 px-4 py-2 rounded-xl">
+                  <i class="fa fa-plus"></i> Add
+                </button>
+              </div>
+            </div>
+          </div>
+        `).join("")}
+      </section>`;
+    }
+
+    function productModal(){
+      if(!selectedProduct) return '';
+      return `
+      <div id="productModal" class="fixed inset-0 bg-black/70 glass-soft backdrop-blur-sm flex items-center justify-center p-4 z-[1000] hidden">
+        <div class="glass rounded-[28px] max-w-4xl w-full max-h-[90vh] overflow-y-auto">
+          <div class="p-8">
+            <div class="flex justify-between items-center mb-8">
+              <h2 class="text-3xl font-bold">${selectedProduct.name}</h2>
+              <button onclick="closeProductModal()" class="text-2xl">&times;</button>
+            </div>
+            <div class="grid lg:grid-cols-2 gap-8">
+              <div>
+                <img src="${selectedProduct.img}" class="w-full h-96 object-cover rounded-2xl mb-4">
+                <div class="gallery-grid">
+                  ${selectedProduct.gallery.slice(0,6).map((photo, i) => 
+                    `<img src="${photo}" class="rounded-xl h-32 object-cover cursor-pointer hover:scale-105 transition-transform" onclick="document.querySelector('.product-main-img').src=this.src">`
+                  ).join('')}
+                  <label class="w-32 h-32 rounded-xl glass-soft flex items-center justify-center cursor-pointer hover:border-blue-400 border-2 border-dashed border-slate-500">
+                    <i class="fa fa-plus text-xl text-slate-400"></i>
+                    <input type="file" accept="image/*" onchange="addGalleryPhoto(event)" class="hidden">
+                  </label>
+                </div>
+              </div>
+              <div>
+                <div class="text-3xl font-bold mb-4">₹${selectedProduct.price}</div>
+                <p class="text-slate-300 mb-6 leading-relaxed">${selectedProduct.desc}</p>
+                <div class="flex gap-3">
+                  <button onclick="addToCart(${selectedProduct.id})" class="btn bg-blue-500 hover:bg-blue-600 px-8 py-4 rounded-2xl font-semibold text-lg flex-1">
+                    <i class="fa fa-shopping-cart mr-2"></i>Add to Cart
+                  </button>
+                  <button onclick="ui.dashboardTab='cart'; closeProductModal(); render()" class="btn bg-green-500 hover:bg-green-600 px-8 py-4 rounded-2xl font-semibold text-lg">
+                    Buy Now
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>`;
+    }
+
+    function cartView(){
+      const total = cart.reduce((s,x)=>s+x.price*x.qty,0);
+      return `
+      <section class="glass rounded-[24px] p-8 max-w-4xl mx-auto">
+        <div class="flex items-center justify-between mb-8">
+          <h2 class="text-3xl font-semibold">Your Cart</h2>
+          <div class="text-2xl font-bold">₹${total}</div>
+        </div>
+        <div class="space-y-4 mb-8">
+          ${cart.length ? cart.map(item => `
+            <div class="glass-soft rounded-2xl p-6 flex items-center justify-between">
+              <div class="flex items-center gap-4 flex-1">
+                <img src="${item.img}" class="w-20 h-20 rounded-2xl object-cover">
+                <div class="flex-1 min-w-0">
+                  <div class="font-semibold">${item.name}</div>
+                  <div class="text-sm text-slate-400">₹${item.price}</div>
+                </div>
+                <div class="flex items-center gap-3 bg-glass p-3 rounded-xl">
+                  <button class="btn px-3 py-2 rounded-xl glass-soft text-xl" onclick="updateQty(${item.id}, -1)">-</button>
+                  <span class="font-semibold min-w-[2ch] text-center">${item.qty}</span>
+                  <button class="btn px-3 py-2 rounded-xl glass-soft text-xl" onclick="updateQty(${item.id}, 1)">+</button>
+                </div>
+              </div>
+              <div class="text-xl font-bold">₹${item.price * item.qty}</div>
+            </div>
+          `).join("") : `<div class="text-center py-12 text-slate-400 text-xl">Your cart is empty</div>`}
+        </div>
+        ${cart.length ? `
+        <div class="flex gap-4 pt-6 border-t border-slate-700">
+          <button class="btn bg-green-500 hover:bg-green-600 px-8 py-4 rounded-2xl font-semibold flex-1" onclick="openOrderModal()">Place Order</button>
+          <button class="btn glass-soft px-8 py-4 rounded-2xl" onclick="cart=[]; persistCart(); render()">Clear Cart</button>
+        </div>` : ''}
+      </section>`;
+    }
+
+    function openOrderModal(){
+      document.getElementById('orderModal').classList.add('active');
+    }
+
+    function orderModal(){
+      const u = currentUser();
+      const total = cart.reduce((s,x)=>s+x.price*x.qty,0);
+      return `
+      <div id="orderModal" class="fixed inset-0 bg-black/70 glass-soft backdrop-blur-sm flex items-center justify-center p-4 z-[1001] hidden">
+        <div class="glass rounded-[28px] max-w-2xl w-full max-h-[90vh] overflow-y-auto p-8">
+          <div class="flex justify-between items-center mb-8">
+            <h2 class="text-3xl font-bold">Checkout</h2>
+            <button onclick="document.getElementById('orderModal').classList.remove('active')" class="text-2xl">&times;</button>
+          </div>
+          <form id="orderForm">
+            <div class="space-y-4 mb-6">
+              <input class="input" name="customerName" value="${u.name}" placeholder="Full Name" required />
+              <input class="input" name="phone" value="${u.phone}" placeholder="Phone Number" required />
+              <input class="input" name="address" value="${u.address}" placeholder="House No, Street" required />
+              <input class="input" name="area" value="${u.area}" placeholder="Area/Locality" required />
+              <input class="input" name="city" value="${u.city}" placeholder="City" required />
+              <input class="input" name="state" value="${u.state}" placeholder="State" required />
+              <input class="input" name="pincode" value="${u.pincode}" placeholder="Pincode" required />
+            </div>
+            <div class="space-y-4 mb-8">
+              <label class="flex items-center gap-3">
+                <input type="radio" name="payment" value="COD" class="w-4 h-4 text-blue-500">
+                <span>Cash on Delivery (+₹30)</span>
+              </label>
+              <label class="flex items-center gap-3">
+                <input type="radio" name="payment" value="UPI" class="w-4 h-4 text-blue-500" checked>
+                <span>UPI - BHARATPE.8E0V1L2R9H36983@fbpe</span>
+              </label>
+            </div>
+            <div class="glass-soft p-6 rounded-2xl mb-6">
+              <div class="flex justify-between text-lg mb-2">
+                <span>Subtotal:</span>
+                <span>₹${total}</span>
+              </div>
+              <div class="flex justify-between text-lg mb-4">
+                <span>COD Charges:</span>
+                <span id="codCharge">₹0</span>
+              </div>
+              <div class="flex justify-between text-2xl font-bold">
+                <span>Total:</span>
+                <span id="finalTotal">₹${total}</span>
+              </div>
+            </div>
+            <button type="button" onclick="placeOrder()" class="btn w-full bg-green-500 hover:bg-green-600 px-8 py-4 rounded-2xl font-semibold text-xl">Place Order</button>
+          </form>
+        </div>
+      </div>`;
+    }
+
+    function profileView(u){
+      return `
+      <section class="glass rounded-[24px] p-8 max-w-2xl mx-auto">
+        <h2 class="text-3xl font-semibold mb-8 text-center">Edit Profile</h2>
+        <form onsubmit="event.preventDefault(); saveProfile(this)" class="grid gap-6">
+          <div class="grid md:grid-cols-2 gap-4">
+            <input class="input" name="name" value="${u.name}" placeholder="Full Name" />
+            <input class="input" name="phone" value="${u.phone}" placeholder="Phone" />
+          </div>
+          <input class="input" name="email" value="${u.email}" placeholder="Email" />
+          <div class="grid md:grid-cols-2 gap-4">
+            <input class="input" name="address" value="${u.address}" placeholder="Address" />
+            <input class="input" name="area" value="${u.area}" placeholder="Area" />
+          </div>
+          <div class="grid md:grid-cols-2 gap-4">
+            <input class="input" name="city" value="${u.city}" placeholder="City" />
+            <input class="input" name="state" value="${u.state}" placeholder="State" />
+          </div>
+          <input class="input" name="pincode" value="${u.pincode}" placeholder="Pincode" />
+          <button class="btn w-full bg-blue-500 hover:bg-blue-600 px-8 py-4 rounded-2xl font-semibold">Save Profile</button>
+        </form>
+      </section>`;
+    }
+
+    function userOrdersView(u){
+      const orders = db.orders.filter(o => o.userId === u.id);
+      return `
+      <section class="space-y-6 max-w-4xl mx-auto">
+        <h2 class="text-3xl font-semibold mb-8">Your Orders</h2>
+        ${orders.length ? orders.map(o => `
+          <div class="glass rounded-[24px] p-8">
+            <div class="flex flex-wrap items-start justify-between gap-4 mb-6">
+              <div>
+                <div class="text-2xl font-bold mb-1">Order #${o.id}</div>
+                <div class="text-slate-400 mb-1">${new Date(o.createdAt).toLocaleDateString()}</div>
+                <span class="chip px-4 py-2 rounded-full text-sm font-semibold">${o.status}</span>
+              </div>
+              <div class="text-right">
+                <div class="text-2xl font-bold">₹${o.total}</div>
+                <div class="text-sm text-slate-400">${o.payment}</div>
+              </div>
+            </div>
+            <div class="grid md:grid-cols-2 gap-6 mb-6">
+              <div>
+                <div class="font-semibold mb-2">Delivery Address</div>
+                <div class="text-sm space-y-1">
+                  <div>${o.customerName}</div>
+                  <div>${o.phone}</div>
+                  <div>${o.address}, ${o.area}</div>
+                  <div>${o.city}, ${o.state} - ${o.pincode}</div>
+                </div>
+              </div>
+              <div>
+                <div class="font-semibold mb-2">Items</div>
+                <div class="text-sm">${(o.itemDetails || []).map(i => `${i.name} x${i.qty}`).join(", ")}</div>
+              </div>
+            </div>
+          </div>
+        `).join("") : `<div class="glass rounded-[24px] p-12 text-center text-slate-400 text-xl">No orders yet. Start shopping!</div>`}
+      </section>`;
+    }
+
+    function supportView(u){
+      return `
+      <section class="grid lg:grid-cols-2 gap-8 max-w-6xl mx-auto">
+        <div class="glass rounded-[24px] p-8">
+          <h2 class="text-3xl font-semibold mb-8">Customer Support</h2>
+          <form onsubmit="event.preventDefault(); submitSupport(this)" class="grid gap-6">
+            <input class="input" name="name" value="${u.name}" />
+            <textarea class="input min-h-[150px]" name="message" placeholder="Describe your issue..."></textarea>
+            <button class="btn bg-purple-500 hover:bg-purple-600 px-8 py-4 rounded-2xl font-semibold">Send Request</button>
+          </form>
+        </div>
+        <div class="glass rounded-[24px] p-8">
+          <h3 class="text-2xl font-semibold mb-6">Support History</h3>
+          <div class="space-y-4">
+            ${db.support.filter(s=>s.userId===u.id).map(s => `
+              <div class="glass-soft rounded-2xl p-6">
+                <div class="flex justify-between items-start mb-3">
+                  <span class="font-semibold">#${s.id}</span>
+                  <span class="chip px-3 py-1 rounded-full">${s.status}</span>
+                </div>
+                <div class="text-slate-300">${s.message}</div>
+              </div>
+            `).join("") || `<div class="text-slate-400 text-center py-12">No support requests yet.</div>`}
+          </div>
+        </div>
+      </section>`;
+    }
+
+    // Admin functions remain same (keeping all original functions)
+    function adminApp(u){
+      const users = db.users;
+      const orders = db.orders;
+      const revenue = orders.reduce((s,o)=>s+o.total,0);
+      return `
+      <div class="min-h-screen">
+        <nav class="glass sticky top-0 z-50 mx-4 mt-4 rounded-3xl px-4 py-3 flex items-center justify-between">
+          <div>
+            <div class="font-semibold">Lincemart Admin</div>
+            <div class="text-xs text-slate-400">Full control dashboard</div>
+          </div>
+          <button class="glass-soft px-4 py-2 rounded-2xl" onclick="clearSession()">Logout</button>
+        </nav>
+        <div class="grid lg:grid-cols-[260px_1fr] gap-6 p-4 md:p-6">
+          <aside class="glass rounded-[24px] p-4 h-fit">
+            <div class="space-y-2">
+              ${adminSidebarBtn("dashboard","Dashboard")}
+              ${adminSidebarBtn("products","Products")}
+              ${adminSidebarBtn("orders","Orders")}
+              ${adminSidebarBtn("users","Users")}
+              ${adminSidebarBtn("support","Support")}
+            </div>
+          </aside>
+          <main class="space-y-6">
+            ${ui.adminTab==='dashboard' ? `
+              <div class="grid md:grid-cols-3 gap-4">
+                <div class="glass rounded-[22px] p-5">Total Orders<br><span class="text-3xl font-bold">${orders.length}</span></div>
+                <div class="glass rounded-[22px] p-5">Revenue<br><span class="text-3xl font-bold">₹${revenue}</span></div>
+                <div class="glass rounded-[22px] p-5">Users<br><span class="text-3xl font-bold">${users.length}</span></div>
+              </div>` : ''}
+            ${ui.adminTab==='products' ? adminProductsView() : ''}
+            ${ui.adminTab==='orders' ? adminOrdersView() : ''}
+            ${ui.adminTab==='users' ? adminUsersView() : ''}
+            ${ui.adminTab==='support' ? adminSupportView() : ''}
+          </main>
+        </div>
+      </div>`;
+    }
+
+    function adminSidebarBtn(key, label){
+      return `<button onclick="ui.adminTab='${key}'; render()" class="sidebar-link w-full text-left px-4 py-3 rounded-2xl border border-transparent ${ui.adminTab===key?'active':''}">${label}</button>`;
+    }
+
+    function adminProductsView(){
+      return `
+      <section class="grid xl:grid-cols-[380px_1fr] gap-5">
+        <div class="glass rounded-[24px] p-5">
+          <h2 class="text-2xl font-semibold mb-4">Add Product</h2>
+          <form onsubmit="event.preventDefault(); addProduct(this)" class="grid gap-3">
+            <input class="input" name="name" placeholder="Product name" required>
+            <input class="input" name="price" placeholder="Price" type="number" required>
+            <input class="input" name="img" placeholder="Image URL">
+            <input class="input" name="stock" placeholder="Stock" type="number" required>
+            <textarea class="input min-h-[100px]" name="desc" placeholder="Description"></textarea>
+            <button class="btn bg-green-500 hover:bg-green-600 px-4 py-3 rounded-2xl">Add Product</button>
+          </form>
+        </div>
+        <div class="grid sm:grid-cols-2 xl:grid-cols-2 gap-4">
+          ${db.products.map(p => `
+            <div class="glass rounded-[22px] overflow-hidden card-hover">
+              <img src="${p.img}" class="w-full h-44 object-cover">
+              <div class="p-4">
+                <div class="font-medium">${p.name}</div>
+                <div class="text-sm text-slate-400">Stock: ${p.stock}</div>
+                <div class="font-bold mt-2">₹${p.price}</div>
+                <button class="btn mt-4 bg-red-500 hover:bg-red-600 px-3 py-2 rounded-xl" onclick="deleteProduct(${p.id})">Delete</button>
+              </div>
+            </div>
+          `).join("")}
+        </div>
+      </section>`;
+    }
+
+    function adminOrdersView(){
+      return `
+      <section class="space-y-4">
+        <h2 class="text-2xl font-semibold">Orders Management</h2>
+        ${db.orders.map(o => {
+          const u = db.users.find(x=>x.id===o.userId);
+          return `
+          <div class="glass rounded-[22px] p-5">
+            <div class="flex flex-wrap justify-between gap-3">
+              <div>
+                <div class="font-medium">Order #${o.id}</div>
+                <div class="text-sm text-slate-400">Customer: ${u ? u.name : "Unknown"} | ${u ? u.phone : ""}</div>
+              </div>
+              <select class="input max-w-[180px]" onchange="updateOrderStatus(${o.id}, this.value)">
+                ${["Placed","Confirmed","Packed","Shipped","Delivered","Cancelled"].map(s=>`<option ${o.status===s?'selected':''}>${s}</option>`).join("")}
+              </select>
+            </div>
+            <div class="mt-3 text-sm text-slate-300">Items: ${(o.itemDetails||[]).map(i=>`${i.name} x${i.qty}`).join(", ")}</div>
+            <div class="mt-2 font-semibold">Total: ₹${o.total}</div>
+          </div>`}).join("") || `<div class="text-slate-400">No orders found.</div>`}
+      </section>`;
+    }
+
+    function adminUsersView(){
+      return `
+      <section class="space-y-4">
+        <h2 class="text-2xl font-semibold">User Accounts</h2>
+        <div class="grid gap-4">
+          ${db.users.map(u => `
+            <div class="glass rounded-[22px] p-5 flex items-center justify-between gap-4">
+              <div class="flex items-center gap-4">
+                <img src="${u.avatar}" class="w-14 h-14 rounded-2xl object-cover">
+                <div>
+                  <div class="font-medium">${u.name}</div>
+                  <div class="text-sm text-slate-400">${u.email || ''} ${u.phone ? '• '+u.phone : ''}</div>
+                </div>
+              </div>
+              <span class="chip px-3 py-1 rounded-full">${u.role}</span>
+            </div>
+          `).join("")}
+        </div>
+      </section>`;
+    }
+
+    function adminSupportView(){
+      return `
+      <section class="space-y-4">
+        <h2 class="text-2xl font-semibold">Support Tickets</h2>
+        ${db.support.map(s => {
+          const u = db.users.find(x=>x.id===s.userId);
+          return `
+          <div class="glass rounded-[22px] p-5">
+            <div class="flex justify-between gap-3">
+              <div>
+                <div class="font-medium">${u ? u.name : s.name}</div>
+                <div class="text-xs text-slate-400">#${s.id} • ${new Date(s.createdAt).toLocaleString()}</div>
+              </div>
+              <span class="chip px-3 py-1 rounded-full text-sm">${s.status}</span>
+            </div>
+            <div class="mt-3 text-slate-300">${s.message}</div>
+          </div>`}).join("") || `<div class="text-slate-400">No support tickets.</div>`}
+      </section>`;
+    }
+
+    function render(){
+      db = loadDB();
+      const u = currentUser();
+      const app = document.getElementById("app");
+      
+      // Dynamic payment calculation
+      document.querySelectorAll('input[name="payment"]').forEach(radio => {
+        radio.addEventListener('change', function() {
+          const total = cart.reduce((s,x)=>s+x.price*x.qty,0);
+          const codCharge = this.value === 'COD' ? 30 : 0;
+          document.getElementById('codCharge').textContent = `₹${codCharge}`;
+          document.getElementById('finalTotal').textContent = `₹${total + codCharge}`;
+        });
+      });
+      
+      if(!u){
+        app.innerHTML = ui.authMode === 'signup' ? signupForm() : authView();
+        return;
+      }
+      app.innerHTML = isAdmin() ? adminApp(u) : userApp(u);
+    }
+
+    render();
+    setInterval(()=>{ db = loadDB(); }, 1500);
+  </script>
+</body>
+</html>
